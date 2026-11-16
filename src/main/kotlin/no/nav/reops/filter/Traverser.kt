@@ -23,14 +23,20 @@ internal class Traverser(
         else -> node
     }
 
-    // Only integers that are exactly 11 digits are checked. Numbers are never padded with a leading zero,
-    // since that would turn ordinary 10-digit values (e.g. unix timestamps) into fnr candidates.
+    // Numbers are never padded with a leading zero, since that would turn ordinary 10-digit values
+    // (e.g. unix timestamps) into fnr candidates. Only 11-digit integers are checked as fnr and 9-digit ones as orgnr.
     // Under a key that names an fnr (fnr, userFnr, fødselsnummer) every integer is masked, valid or not.
     private fun redactIfFnrNumber(node: JsonNode, ctx: NodeContext): JsonNode {
         if (!node.isIntegralNumber) return node
-        val digits = node.asLong().toString()
-        val masked = redactor.isFnrKey(ctx.valueKey) || (digits.length == 11 && Fnr.isValid(digits))
-        return if (masked) JsonNodeFactory.instance.stringNode("[PROXY-FNR]") else node
+        val longVal = node.asLong()
+        val digits = longVal.toString()
+        val label = when {
+            redactor.isFnrKey(ctx.valueKey) -> "[PROXY-FNR]"
+            digits.length == 11 && Fnr.isValid(digits) -> "[PROXY-FNR]"
+            longVal in 100_000_000..999_999_999 && OrgNumber.isValid(digits) -> "[PROXY-ORG-NUMBER]"
+            else -> null
+        }
+        return if (label != null) JsonNodeFactory.instance.stringNode(label) else node
     }
 
     private fun transformString(input: String, ctx: NodeContext): String {

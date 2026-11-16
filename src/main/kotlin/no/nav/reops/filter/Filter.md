@@ -152,7 +152,8 @@ URL query strings are decoded before filtering, including when names are opted o
 | Secret address      | `PROXY-SECRET-ADDRESS` | “hemmelig adresse”                             | `[PROXY-SECRET-ADDRESS]` |
 | Account number after context word | `PROXY-ACCOUNT` | 11 digits directly after `konto`, `kontonr`, `kontonummer`, `bankkonto`, `account` (also with invalid check digit). Metric tag `account_context` | `[PROXY-ACCOUNT]` |
 | Account number      | `PROXY-ACCOUNT`        | Valid 11-digit account numbers (mod-11), see [Account validation](#account-validation) | `[PROXY-ACCOUNT]`        |
-| Organization number | `PROXY-ORG-NUMBER`     | 9 digits                                       | `[PROXY-ORG-NUMBER]`     |
+| Organization number after context word | `PROXY-ORG-NUMBER` | 9 digits directly after `orgnr`, `org.nr`, `organisasjonsnummer`, `foretaksnr`, `enhetsnr` (also with invalid check digit). Metric tag `org_number_context` | `[PROXY-ORG-NUMBER]` |
+| Organization number | `PROXY-ORG-NUMBER`     | Valid 9-digit organization numbers, see [Organization number validation](#organization-number-validation) | `[PROXY-ORG-NUMBER]`     |
 | License plate       | `PROXY-LICENSE-PLATE`  | `AB12345` format                               | `[PROXY-LICENSE-PLATE]`  |
 | Search query        | `PROXY-SEARCH`         | `?q=`, `?search=` etc                          | `[PROXY-SEARCH]`         |
 
@@ -166,6 +167,18 @@ URL query strings are decoded before filtering, including when names are opted o
 - Invalid candidates are left unchanged for later rules and are not counted in the `account` metric.
 - About 1 in 11 random 11-digit numbers passes the check, so some false positives remain.
 - `payload.id` only has FNR redaction, so account numbers there are not masked.
+
+### Organization number validation
+
+`OrgNumber.isValid` decides whether a 9-digit candidate is masked by the `org_number` rule:
+
+- Formats: `ddddddddd`, `ddd ddd ddd`, `ddd.ddd.ddd`, and `NO ddddddddd MVA` (only the number is replaced).
+- No letter or digit may be directly before or after the number.
+- The first digit must be 8 or 9, and the last digit must be the mod-11 check digit (weights 3,2,7,6,5,4,3,2).
+- Invalid candidates are left unchanged and are not counted in the `org_number` metric.
+- 9-digit JSON numbers in `payload.data` are validated the same way.
+- About 2 % of random 9-digit numbers pass, so some false positives remain.
+- `payload.id` only has FNR redaction, so organization numbers there are not masked.
 
 ### FNR validation
 

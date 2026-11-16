@@ -87,7 +87,18 @@ internal object FilterPatterns {
     val ACCOUNT_CONTEXT_REGEX = Regex(
         "(?<!\\d)(?=\\d{2})(?<=(?<![\\p{L}\\d])(?iu:$ACCOUNT_CONTEXT_WORDS)[\\s:=#._/|+@()\\[\\]{}-]{0,3})$ACCOUNT_DIGITS(?!\\d)"
     )
-    val ORG_NUMBER_REGEX = Regex("(?<!\\d)\\d{9}(?!\\d)")
+    // 9 digits: plain or 3+3+3 separated by spaces or dots
+    private const val ORG_NUMBER_DIGITS = "\\d{3}[. ]?\\d{3}[. ]?\\d{3}"
+    private const val ORG_NUMBER_CONTEXT_WORDS =
+        "org(?:\\.|[ -])?(?:nr|nummer|no)|organisasjons(?:nr|nummer)|foretaks(?:nr|nummer)|enhets(?:nr|nummer)"
+
+    // Matches are only masked if OrgNumber.isValid accepts them (first digit 8 or 9, mod-11).
+    val ORG_NUMBER_REGEX = Regex("(?<![\\p{L}\\d])$ORG_NUMBER_DIGITS(?![\\p{L}\\d])")
+
+    // Directly after a context word the number is masked even if the check digit is wrong.
+    val ORG_NUMBER_CONTEXT_REGEX = Regex(
+        "(?<!\\d)(?=\\d{3})(?<=(?<![\\p{L}\\d])(?iu:$ORG_NUMBER_CONTEXT_WORDS)[\\s:=#._/|+@()\\[\\]{}-]{0,3})$ORG_NUMBER_DIGITS(?!\\d)"
+    )
     val LICENSE_PLATE_REGEX = Regex("(?<![a-zA-Z])[A-Z]{2}\\s?\\d{5}(?!\\d)")
     // The value runs until the next '&' (next param), a '#' fragment marker, or
     // end of string. Spaces are part of the value: raw-to-clean URL-decodes the

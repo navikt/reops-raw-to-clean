@@ -125,7 +125,11 @@ internal object RuleSetFactory {
         rule("secret_address", "PROXY-SECRET-ADDRESS", FilterPatterns.SECRET_ADDRESS_REGEX, meterRegistry),
         rule("account_context", "PROXY-ACCOUNT", FilterPatterns.ACCOUNT_CONTEXT_REGEX, meterRegistry),
         rule("account", "PROXY-ACCOUNT", FilterPatterns.ACCOUNT_REGEX, meterRegistry, validator = Account::isValid),
-        rule("org_number", "PROXY-ORG-NUMBER", FilterPatterns.ORG_NUMBER_REGEX, meterRegistry),
+        rule("org_number_context", "PROXY-ORG-NUMBER", FilterPatterns.ORG_NUMBER_CONTEXT_REGEX, meterRegistry),
+        rule(
+            "org_number", "PROXY-ORG-NUMBER", FilterPatterns.ORG_NUMBER_REGEX, meterRegistry,
+            validator = OrgNumber::isValid
+        ),
         rule("license_plate", "PROXY-LICENSE-PLATE", FilterPatterns.LICENSE_PLATE_REGEX, meterRegistry),
         rule("search", "PROXY-SEARCH", FilterPatterns.SEARCH_REGEX, meterRegistry)
     )
