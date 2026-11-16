@@ -150,10 +150,22 @@ URL query strings are decoded before filtering, including when names are opted o
 | Name                | `PROXY-NAME`           | Full-name patterns (space or dot separated)    | `[PROXY-NAME]`           |
 | Address             | `PROXY-ADDRESS`        | Postal address-like patterns                   | `[PROXY-ADDRESS]`        |
 | Secret address      | `PROXY-SECRET-ADDRESS` | “hemmelig adresse”                             | `[PROXY-SECRET-ADDRESS]` |
-| Account number      | `PROXY-ACCOUNT`        | `1234.56.78901` format                         | `[PROXY-ACCOUNT]`        |
+| Account number after context word | `PROXY-ACCOUNT` | 11 digits directly after `konto`, `kontonr`, `kontonummer`, `bankkonto`, `account` (also with invalid check digit). Metric tag `account_context` | `[PROXY-ACCOUNT]` |
+| Account number      | `PROXY-ACCOUNT`        | Valid 11-digit account numbers (mod-11), see [Account validation](#account-validation) | `[PROXY-ACCOUNT]`        |
 | Organization number | `PROXY-ORG-NUMBER`     | 9 digits                                       | `[PROXY-ORG-NUMBER]`     |
 | License plate       | `PROXY-LICENSE-PLATE`  | `AB12345` format                               | `[PROXY-LICENSE-PLATE]`  |
 | Search query        | `PROXY-SEARCH`         | `?q=`, `?search=` etc                          | `[PROXY-SEARCH]`         |
+
+### Account validation
+
+`Account.isValid` decides whether an 11-digit candidate is masked by the `account` rule:
+
+- Formats: `ddddddddddd`, `dddd.dd.ddddd`, `dddd dd ddddd` (dots and spaces may be mixed or omitted).
+- No letter or digit may be directly before or after the number.
+- The last digit must be the mod-11 check digit (weights 5,4,3,2,7,6,5,4,3,2). A remainder giving 10 is invalid.
+- Invalid candidates are left unchanged for later rules and are not counted in the `account` metric.
+- About 1 in 11 random 11-digit numbers passes the check, so some false positives remain.
+- `payload.id` only has FNR redaction, so account numbers there are not masked.
 
 ### FNR validation
 

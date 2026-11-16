@@ -75,7 +75,18 @@ internal object FilterPatterns {
     )
 
     val SECRET_ADDRESS_REGEX = Regex("(?i)hemmelig(?:%20|\\s+)(?:20\\s*%(?:%20|\\s+))?adresse")
-    val ACCOUNT_REGEX = Regex("(?<!\\d)\\d{4}\\.?\\d{2}\\.?\\d{5}(?!\\d)")
+    // 11 digits: 4+2+5, optionally separated by dots or spaces
+    private const val ACCOUNT_DIGITS = "\\d{4}[. ]?\\d{2}[. ]?\\d{5}"
+    private const val ACCOUNT_CONTEXT_WORDS =
+        "(?:bank)?konto(?:nr|nummer)?|account(?:[ _-]?(?:nr|no|number))?"
+
+    // Matches are only masked if Account.isValid accepts them (mod-11).
+    val ACCOUNT_REGEX = Regex("(?<![\\p{L}\\d])$ACCOUNT_DIGITS(?![\\p{L}\\d])")
+
+    // Directly after a context word the number is masked even if the check digit is wrong.
+    val ACCOUNT_CONTEXT_REGEX = Regex(
+        "(?<!\\d)(?=\\d{2})(?<=(?<![\\p{L}\\d])(?iu:$ACCOUNT_CONTEXT_WORDS)[\\s:=#._/|+@()\\[\\]{}-]{0,3})$ACCOUNT_DIGITS(?!\\d)"
+    )
     val ORG_NUMBER_REGEX = Regex("(?<!\\d)\\d{9}(?!\\d)")
     val LICENSE_PLATE_REGEX = Regex("(?<![a-zA-Z])[A-Z]{2}\\s?\\d{5}(?!\\d)")
     // The value runs until the next '&' (next param), a '#' fragment marker, or

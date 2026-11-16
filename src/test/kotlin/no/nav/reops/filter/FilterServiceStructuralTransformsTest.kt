@@ -45,7 +45,7 @@ class FilterServiceStructuralTransformsTest {
                         "msai" to "6F9619FF-8B86-D011-B42D-00C04FC964FF",
                         "advertising_id" to "00000000-0000-0000-0000-000000000000",
 
-                        "account_number" to "1234.56.78901",
+                        "account_number" to "1234.56.78903",
                         "license_plate" to "AB12345",
                         "org_number" to "123456789",
 

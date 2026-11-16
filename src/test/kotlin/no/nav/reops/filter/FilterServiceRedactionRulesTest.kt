@@ -117,7 +117,7 @@ class FilterServiceRedactionRulesTest {
                         "ip_address" to "192.168.1.1",
                         "event_properties" to mapOf(
                             "card_number" to "1234 5678 9012 3456",
-                            "account" to "1234.56.78901",
+                            "account" to "1234.56.78903",
                             "navident" to "X123456",
                             "regular_field" to "This is normal text"
                         )
@@ -188,7 +188,7 @@ class FilterServiceRedactionRulesTest {
                         "aaid" to "df07c7dc-cea7-4a89-b328-810ff5acb15d",
                         "msai" to "6F9619FF-8B86-D011-B42D-00C04FC964FF",
                         "advertising_id" to "00000000-0000-0000-0000-000000000000",
-                        "account_number" to "1234.56.78901",
+                        "account_number" to "1234.56.78903",
                         "license_plate" to "AB12345",
                         "org_number" to "123456789",
                         "file_path" to "/home/john/Documents/secret.pdf",
