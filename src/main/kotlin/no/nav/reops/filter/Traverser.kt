@@ -34,6 +34,7 @@ internal class Traverser(
             redactor.isFnrKey(ctx.valueKey) -> "[PROXY-FNR]"
             digits.length == 11 && Fnr.isValid(digits) -> "[PROXY-FNR]"
             longVal in 100_000_000..999_999_999 && OrgNumber.isValid(digits) -> "[PROXY-ORG-NUMBER]"
+            longVal in 20_000_000..99_999_999 && Phone.redactJsonNumber(longVal, ctx.valueKey) -> "[PROXY-PHONE]"
             else -> null
         }
         return if (label != null) JsonNodeFactory.instance.stringNode(label) else node

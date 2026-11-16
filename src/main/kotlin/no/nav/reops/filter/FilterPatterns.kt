@@ -29,10 +29,23 @@ internal object FilterPatterns {
     val NAVIDENT_REGEX = Regex("(?<![a-zA-Z0-9])[a-zA-Z]\\d{6}(?!\\d)")
     val EMAIL_REGEX = Regex("(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     val IP_REGEX = Regex("(?<!\\d)\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}(?!\\d)")
-    // Restrict separators to common Norwegian groupings rather than accepting
-    // arbitrary runs of digits and whitespace. Never span lines.
+    // Norwegian numbers (8 digits starting with 2-9) in plain, 2-2-2-2 and 3-2-3 groupings with space or dash,
+    // optionally with +47/0047/(+47). Other countries need an explicit + or 00 and are checked by Phone.isValid.
+    // Dotted groupings are left out on purpose: they collide with IPv4 addresses and version numbers.
+    // Never span lines.
+    private const val PHONE_PREFIX = "(?:\\(\\+47\\)|(?:\\+|00)47)[ -]?"
+    private const val PHONE_NATIONAL =
+        "[2-9]\\d{7}|[2-9]\\d{2}[ -]\\d{2}[ -]\\d{3}|[2-9]\\d(?:[ -]\\d{2}){3}"
     val PHONE_REGEX = Regex(
-        "(?<!\\d)(?:(?:\\+47|0047)[ ]?)?(?:[2-9]\\d{7}|[2-9]\\d{2} \\d{2} \\d{3}|[2-9]\\d(?: \\d{2}){3})(?!\\d)"
+        "(?=[2-9+(0])(?<!\\d)(?<!\\d-)(?:(?:$PHONE_PREFIX)?(?:$PHONE_NATIONAL)|(?:\\+|00)(?!47)\\d(?:[ -]?\\d){7,14})" +
+            "(?!\\d)(?!-\\d)"
+    )
+
+    // Directly after a phone word the number is masked even if it looks like a date (20201222).
+    private const val PHONE_CONTEXT_WORDS =
+        "tlf|tel(?:efon)?(?:nr|nummer)?|mob(?:il)?(?:nr|nummer)?|phone(?:[ _-]?(?:nr|no|number))?|ring(?: meg)?(?: på)?"
+    val PHONE_CONTEXT_REGEX = Regex(
+        "(?<!\\d)(?=\\d{8})(?<=(?<![\\p{L}\\d])(?iu:$PHONE_CONTEXT_WORDS)[\\s:=#._/|+@()\\[\\]{}-]{0,3})[2-9]\\d{7}(?!\\d)"
     )
 
     // Words that should never be treated as (parts of) a person's name.

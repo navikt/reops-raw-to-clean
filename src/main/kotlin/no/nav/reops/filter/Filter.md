@@ -146,7 +146,8 @@ URL query strings are decoded before filtering, including when names are opted o
 | NAV ident           | `PROXY-NAVIDENT`       | `X123456` format                               | `[PROXY-NAVIDENT]`       |
 | Email               | `PROXY-EMAIL`          | Email addresses                                | `[PROXY-EMAIL]`          |
 | IP address          | `PROXY-IP`             | IPv4 strings                                   | `[PROXY-IP]`             |
-| Phone               | `PROXY-PHONE`          | 8-digit numbers                                | `[PROXY-PHONE]`          |
+| Phone after context word | `PROXY-PHONE`     | 8 digits (2-9 first) directly after `tlf`, `telefon`, `mobil`, `phone`, `ring (meg) (på)`, also when they look like a date. Metric tag `phone_context` | `[PROXY-PHONE]` |
+| Phone               | `PROXY-PHONE`          | Norwegian 8-digit numbers and international numbers with `+`/`00`, see [Phone validation](#phone-validation) | `[PROXY-PHONE]`          |
 | Name                | `PROXY-NAME`           | Full-name patterns (space or dot separated)    | `[PROXY-NAME]`           |
 | Address             | `PROXY-ADDRESS`        | Postal address-like patterns                   | `[PROXY-ADDRESS]`        |
 | Secret address      | `PROXY-SECRET-ADDRESS` | “hemmelig adresse”                             | `[PROXY-SECRET-ADDRESS]` |
@@ -167,6 +168,17 @@ URL query strings are decoded before filtering, including when names are opted o
 - Invalid candidates are left unchanged for later rules and are not counted in the `account` metric.
 - About 1 in 11 random 11-digit numbers passes the check, so some false positives remain.
 - `payload.id` only has FNR redaction, so account numbers there are not masked.
+
+### Phone validation
+
+`Phone.isValid` decides whether a match of the `phone` rule is masked:
+
+- Norwegian numbers: 8 digits starting with 2-9, written plain, `dd dd dd dd` or `ddd dd ddd` (space or dash), optionally prefixed with `+47`, `0047` or `(+47)`. The prefix is part of the match.
+- Numbers starting with 0 or 1 are not phone numbers. Dotted groupings are not matched, since they collide with IPv4 addresses (masked as `PROXY-IP`) and version numbers.
+- Plain 8-digit numbers that form a valid date (`yyyymmdd` or `ddmmyyyy`, year 1900-2099) are kept, unless a phone word directly precedes them (`phone_context` rule).
+- International numbers need an explicit `+` or `00`, a known country code and 9-15 digits (`+1`/`+7` need 10 digits after the code). Zero-padded ids are therefore kept.
+- 8-digit JSON numbers (20000000-99999999) are driven by the key: phone keys (`tlf`, `telefon`, `mobil`, `phone`) mask, date/count/id keys (`dato`, `antall`, `id`, `beløp`, ...) keep, other keys mask unless the number is a valid date. Keys are kept for array elements.
+- `payload.id` only has FNR redaction, so phone numbers there are not masked.
 
 ### Organization number validation
 
