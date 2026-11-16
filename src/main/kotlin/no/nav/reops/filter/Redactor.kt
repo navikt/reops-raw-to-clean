@@ -29,6 +29,8 @@ internal class Redactor(
         // 2) Apply rules (same order, same checks)
         for (rule in rules) {
             if (rule.label in allExcluded && !rule.alwaysEnforced) continue
+            val requiredChar = rule.requiredChar
+            if (requiredChar != null && result.indexOf(requiredChar) < 0) continue
             result = applyRule(rule, result)
         }
 

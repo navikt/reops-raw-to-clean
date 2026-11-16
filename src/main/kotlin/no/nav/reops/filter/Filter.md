@@ -144,7 +144,7 @@ URL query strings are decoded before filtering, including when names are opted o
 | National ID (FNR) after context word | `PROXY-FNR`  | Digits after `fnr`, `f.nr`, `fødselsnr`, `fødselsnummer`, `d-nr`, `d-nummer`, `personnr`, `personnummer`, `ssn`, with any padding (spaces, NBSP, quotes) or up to three separators in between. Masks from the first digit to the last digit before the next letter, line break, `&`, `#`, `?` or quote, whatever the digit count, separators or check digits. Metric tag `fnr_context` | `[PROXY-FNR]` |
 | National ID (FNR)   | `PROXY-FNR`            | Valid fødselsnummer, d-nummer (day + 40) and synthetic Dolly (month + 40) / Tenor (month + 80) identities. See [FNR validation](#fnr-validation) | `[PROXY-FNR]`            |
 | NAV ident           | `PROXY-NAVIDENT`       | `X123456` format                               | `[PROXY-NAVIDENT]`       |
-| Email               | `PROXY-EMAIL`          | Email addresses                                | `[PROXY-EMAIL]`          |
+| Email               | `PROXY-EMAIL`          | Email addresses. Skipped without a regex scan when the text has no `@` | `[PROXY-EMAIL]`          |
 | IP address          | `PROXY-IP`             | IPv4 strings                                   | `[PROXY-IP]`             |
 | Phone after context word | `PROXY-PHONE`     | 8 digits (2-9 first) directly after `tlf`, `telefon`, `mobil`, `phone`, `ring (meg) (på)`, also when they look like a date. Metric tag `phone_context` | `[PROXY-PHONE]` |
 | Phone               | `PROXY-PHONE`          | Norwegian 8-digit numbers and international numbers with `+`/`00`, see [Phone validation](#phone-validation) | `[PROXY-PHONE]`          |

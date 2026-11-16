@@ -97,7 +97,10 @@ internal data class RedactionRule(
     val maskGroup: String? = null,
     // When true, the rule matches on a percent-decoded copy of the text (%2F, %20, %C3%B8 count as the
     // characters they stand for) and replaces the matching span of the original.
-    val encodingAware: Boolean = false
+    val encodingAware: Boolean = false,
+    // When set, the rule is skipped unless the text contains this character. Only use it for a
+    // character every match must contain; it saves the regex scan on the common text without it.
+    val requiredChar: Char? = null
 )
 
 internal object RuleSetFactory {
@@ -117,7 +120,7 @@ internal object RuleSetFactory {
         rule("fnr_context", "PROXY-FNR", FilterPatterns.FNR_CONTEXT_REGEX, meterRegistry, maskGroup = "num", encodingAware = true),
         rule("fnr", "PROXY-FNR", FilterPatterns.FNR_REGEX, meterRegistry, validator = Fnr::isValid, encodingAware = true),
         rule("navident", "PROXY-NAVIDENT", FilterPatterns.NAVIDENT_REGEX, meterRegistry),
-        rule("email", "PROXY-EMAIL", FilterPatterns.EMAIL_REGEX, meterRegistry),
+        rule("email", "PROXY-EMAIL", FilterPatterns.EMAIL_REGEX, meterRegistry, requiredChar = '@'),
         rule("ip", "PROXY-IP", FilterPatterns.IP_REGEX, meterRegistry),
         rule("phone_context", "PROXY-PHONE", FilterPatterns.PHONE_CONTEXT_REGEX, meterRegistry),
         rule("phone", "PROXY-PHONE", FilterPatterns.PHONE_REGEX, meterRegistry, validator = Phone::isValid),
@@ -152,7 +155,8 @@ internal object RuleSetFactory {
         alwaysEnforced: Boolean = false,
         validator: ((String) -> Boolean)? = null,
         maskGroup: String? = null,
-        encodingAware: Boolean = false
+        encodingAware: Boolean = false,
+        requiredChar: Char? = null
     ): RedactionRule = RedactionRule(
         name = name,
         label = label,
@@ -163,7 +167,8 @@ internal object RuleSetFactory {
         alwaysEnforced = alwaysEnforced,
         validator = validator,
         maskGroup = maskGroup,
-        encodingAware = encodingAware
+        encodingAware = encodingAware,
+        requiredChar = requiredChar
     )
 
     private fun counter(meterRegistry: MeterRegistry, ruleName: String): Counter =
