@@ -122,6 +122,7 @@ internal object RuleSetFactory {
         rule("navident", "PROXY-NAVIDENT", FilterPatterns.NAVIDENT_REGEX, meterRegistry),
         rule("email", "PROXY-EMAIL", FilterPatterns.EMAIL_REGEX, meterRegistry, requiredChar = '@'),
         rule("ip", "PROXY-IP", FilterPatterns.IP_REGEX, meterRegistry),
+        rule("iban", "PROXY-ACCOUNT", FilterPatterns.IBAN_REGEX, meterRegistry),
         rule("phone_context", "PROXY-PHONE", FilterPatterns.PHONE_CONTEXT_REGEX, meterRegistry),
         rule("phone", "PROXY-PHONE", FilterPatterns.PHONE_REGEX, meterRegistry, validator = Phone::isValid),
         rule("address", "PROXY-ADDRESS", FilterPatterns.ADDRESS_REGEX, meterRegistry),

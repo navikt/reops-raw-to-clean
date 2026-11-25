@@ -146,13 +146,14 @@ URL query strings are decoded before filtering, including when names are opted o
 | NAV ident           | `PROXY-NAVIDENT`       | `X123456` format                               | `[PROXY-NAVIDENT]`       |
 | Email               | `PROXY-EMAIL`          | Email addresses. Skipped without a regex scan when the text has no `@` | `[PROXY-EMAIL]`          |
 | IP address          | `PROXY-IP`             | IPv4 strings                                   | `[PROXY-IP]`             |
-| Phone after context word | `PROXY-PHONE`     | 8 digits (2-9 first) directly after `tlf`, `telefon`, `mobil`, `phone`, `ring (meg) (på)`, also when they look like a date. Metric tag `phone_context` | `[PROXY-PHONE]` |
-| Phone               | `PROXY-PHONE`          | Norwegian 8-digit numbers and international numbers with `+`/`00`, see [Phone validation](#phone-validation) | `[PROXY-PHONE]`          |
+| Phone after context word | `PROXY-PHONE`     | 8 digits (2-9 first) directly after `tlf`, `telefon`, `mobil`, `phone`, `ring (meg) (på)`, also when they look like a date, with `47` in front, or grouped 2-3-3 (`91 234 567`). Metric tag `phone_context` | `[PROXY-PHONE]` |
+| Phone               | `PROXY-PHONE`          | Norwegian 8-digit numbers (plain, 3-2-3, 2-2-2-2 and 4-4; separators are space, NBSP, up to two spaces, or `-`; 4-4 that looks like a year range or a date is kept) and international numbers with `+`/`00`, see [Phone validation](#phone-validation) | `[PROXY-PHONE]`          |
 | Name                | `PROXY-NAME`           | Full-name patterns (space or dot separated)    | `[PROXY-NAME]`           |
 | Address             | `PROXY-ADDRESS`        | Postal address-like patterns                   | `[PROXY-ADDRESS]`        |
 | Secret address      | `PROXY-SECRET-ADDRESS` | “hemmelig adresse”                             | `[PROXY-SECRET-ADDRESS]` |
 | Account number after context word | `PROXY-ACCOUNT` | 11 digits directly after `konto`, `kontonr`, `kontonummer`, `bankkonto`, `account` (also with invalid check digit). Metric tag `account_context` | `[PROXY-ACCOUNT]` |
-| Account number      | `PROXY-ACCOUNT`        | Valid 11-digit account numbers (mod-11), see [Account validation](#account-validation) | `[PROXY-ACCOUNT]`        |
+| IBAN                | `PROXY-ACCOUNT`        | Norwegian IBAN (`NO` + 13 digits, compact or in groups of four), masked as a whole. Metric tag `iban` | `[PROXY-ACCOUNT]`        |
+| Account number      | `PROXY-ACCOUNT`        | Valid 11-digit account numbers (mod-11, groups separated by dot, space, NBSP or `-`), see [Account validation](#account-validation) | `[PROXY-ACCOUNT]`        |
 | Organization number after context word | `PROXY-ORG-NUMBER` | 9 digits directly after `orgnr`, `org.nr`, `organisasjonsnummer`, `foretaksnr`, `enhetsnr` (also with invalid check digit). Metric tag `org_number_context` | `[PROXY-ORG-NUMBER]` |
 | Organization number | `PROXY-ORG-NUMBER`     | Valid 9-digit organization numbers, see [Organization number validation](#organization-number-validation) | `[PROXY-ORG-NUMBER]`     |
 | License plate       | `PROXY-LICENSE-PLATE`  | `AB12345` format                               | `[PROXY-LICENSE-PLATE]`  |

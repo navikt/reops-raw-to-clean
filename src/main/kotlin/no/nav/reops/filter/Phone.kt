@@ -32,7 +32,18 @@ internal object Phone {
             }
         }
         val international = plus || (digits >= 2 && d[0] == 0 && d[1] == 0)
-        if (!international) return digits == 8 && !(match.length == 8 && isCompactDate(d, 0))
+        if (!international) {
+            if (digits != 8) return false
+            if (match.length == 8) return !isCompactDate(d, 0)
+            // 4-4 grouping also looks like year ranges ("2023 2024") and dates ("2024 1231")
+            if (match.length == 9 && match[4] !in '0'..'9') {
+                val first = d[0] * 1000 + d[1] * 100 + d[2] * 10 + d[3]
+                val second = d[4] * 1000 + d[5] * 100 + d[6] * 10 + d[7]
+                if (first in 2000..2099 && second in 2000..2099) return false
+                return !isCompactDate(d, 0)
+            }
+            return true
+        }
         val i = if (plus) 0 else 2
         if (d[i] == 4 && d[i + 1] == 7) return digits - i - 2 == 8
         if (digits - i !in 9..15) return false
