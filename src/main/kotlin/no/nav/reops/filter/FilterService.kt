@@ -100,7 +100,9 @@ internal data class RedactionRule(
     val encodingAware: Boolean = false,
     // When set, the rule is skipped unless the text contains this character. Only use it for a
     // character every match must contain; it saves the regex scan on the common text without it.
-    val requiredChar: Char? = null
+    val requiredChar: Char? = null,
+    // Like requiredChar, for rules where no single character is required; the rule is skipped when it returns false.
+    val precheck: ((String) -> Boolean)? = null
 )
 
 internal object RuleSetFactory {
@@ -121,6 +123,10 @@ internal object RuleSetFactory {
         rule("fnr", "PROXY-FNR", FilterPatterns.FNR_REGEX, meterRegistry, validator = Fnr::isValid, encodingAware = true),
         rule("navident", "PROXY-NAVIDENT", FilterPatterns.NAVIDENT_REGEX, meterRegistry),
         rule("email", "PROXY-EMAIL", FilterPatterns.EMAIL_REGEX, meterRegistry, requiredChar = '@'),
+        rule(
+            "email_obfuscated", "PROXY-EMAIL", FilterPatterns.EMAIL_OBFUSCATED_REGEX, meterRegistry,
+            precheck = FilterPatterns::mayContainObfuscatedEmail
+        ),
         rule("ip", "PROXY-IP", FilterPatterns.IP_REGEX, meterRegistry),
         rule("iban", "PROXY-ACCOUNT", FilterPatterns.IBAN_REGEX, meterRegistry),
         rule("phone_context", "PROXY-PHONE", FilterPatterns.PHONE_CONTEXT_REGEX, meterRegistry),
@@ -157,7 +163,8 @@ internal object RuleSetFactory {
         validator: ((String) -> Boolean)? = null,
         maskGroup: String? = null,
         encodingAware: Boolean = false,
-        requiredChar: Char? = null
+        requiredChar: Char? = null,
+        precheck: ((String) -> Boolean)? = null
     ): RedactionRule = RedactionRule(
         name = name,
         label = label,
@@ -169,7 +176,8 @@ internal object RuleSetFactory {
         validator = validator,
         maskGroup = maskGroup,
         encodingAware = encodingAware,
-        requiredChar = requiredChar
+        requiredChar = requiredChar,
+        precheck = precheck
     )
 
     private fun counter(meterRegistry: MeterRegistry, ruleName: String): Counter =

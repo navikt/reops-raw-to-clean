@@ -28,6 +28,24 @@ internal object FilterPatterns {
     val FNR_KEY_REGEX = Regex("(?<![\\p{L}])(?iu:$FNR_CONTEXT_WORDS)[^\\p{L}]*$")
     val NAVIDENT_REGEX = Regex("(?<![a-zA-Z0-9])[a-zA-Z]\\d{6}(?!\\d)")
     val EMAIL_REGEX = Regex("(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+    // Obfuscated addresses: navn(at)eksempel.no, navn[at]eksempel.no, navn (a) eksempel.no, navn＠eksempel.no
+    // and navn at eksempel dot no. A bare " at " is common prose, so the word form needs " dot " (or (dot)) too.
+    private const val OBF_LABEL = "[A-Za-z0-9-]+"
+    private const val OBF_DOT_WORD = "(?:[ ]?[(\\[{](?i:dot)[)\\]}][ ]?|[ ](?i:dot)[ ])"
+    private const val OBF_DOT = "(?:\\.|$OBF_DOT_WORD)"
+    private const val OBF_AT_SYMBOL = "[ ]?(?:[(\\[{](?i:at|a)[)\\]}]|\uFF20|&#64;|&commat;)[ ]?"
+    val EMAIL_OBFUSCATED_REGEX = Regex(
+        "[A-Za-z0-9._%+-]+(?:$OBF_AT_SYMBOL$OBF_LABEL(?:$OBF_DOT$OBF_LABEL)*$OBF_DOT[A-Za-z]{2,}" +
+            "|[ ](?i:at)[ ]$OBF_LABEL(?:$OBF_DOT_WORD$OBF_LABEL)*$OBF_DOT_WORD[A-Za-z]{2,})"
+    )
+
+    // Cheap check before the regex above runs; most text has none of these.
+    fun mayContainObfuscatedEmail(text: String): Boolean =
+        text.contains("at)", true) || text.contains("at]", true) || text.contains("at}", true) ||
+            text.contains("(a)") || text.contains("[a]") || text.contains("{a}") ||
+            text.contains('\uFF20') || text.contains("&#64;") || text.contains("&commat;") ||
+            (text.contains(" at ", true) && text.contains("dot", true))
+
     val IP_REGEX = Regex("(?<!\\d)\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}(?!\\d)")
     // Norwegian IBAN: NO + 2 check digits + the 11-digit account number, compact or in groups of four.
     // Masked as a whole, otherwise the account number inside would stay visible.

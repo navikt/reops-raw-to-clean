@@ -31,6 +31,8 @@ internal class Redactor(
             if (rule.label in allExcluded && !rule.alwaysEnforced) continue
             val requiredChar = rule.requiredChar
             if (requiredChar != null && result.indexOf(requiredChar) < 0) continue
+            val precheck = rule.precheck
+            if (precheck != null && !precheck(result)) continue
             result = applyRule(rule, result)
         }
 
