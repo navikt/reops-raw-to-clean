@@ -1,7 +1,7 @@
 spring:
   kafka:
-    topic: team-researchops.analytics-test-raw
-    output-topic: team-researchops.analytics-test-clean
+    topic: team-researchops.analytics-raw-test
+    output-topic: team-researchops.analytics-clean-test
     consumer:
       group-id: reops-raw-to-clean-test
     listener:
