@@ -50,17 +50,21 @@ internal object FilterPatterns {
     // Norwegian IBAN: NO + 2 check digits + the 11-digit account number, compact or in groups of four.
     // Masked as a whole, otherwise the account number inside would stay visible.
     val IBAN_REGEX = Regex("(?<![\\p{L}\\d])(?i:NO)\\d{2}(?:[ \\u00A0]?\\d{4}){2}[ \\u00A0]?\\d{3}(?![\\p{L}\\d])")
-    // Norwegian numbers (8 digits starting with 2-9) in plain, 2-2-2-2 and 3-2-3 groupings with space or dash,
+    // Norwegian numbers (8 digits starting with 2-9) in plain, 2-2-2-2, 3-2-3 and 4-4 groupings with space or dash,
     // optionally with +47/0047/(+47). Other countries need an explicit + or 00 and are checked by Phone.isValid.
     // Dotted groupings are left out on purpose: they collide with IPv4 addresses and version numbers.
     // Never span lines.
     private const val PHONE_SEP = "(?:[ \\u00A0]{1,2}|-)"
     private const val PHONE_PREFIX = "(?:\\(\\+47\\)|(?:\\+|00)47)[ \\u00A0-]?"
+    private const val PHONE_FOUR_FOUR = "[2-9]\\d{3}$PHONE_SEP\\d{4}(?![ \\u00A0-]\\d)"
+    // 4-4 without a prefix must not be preceded by a digit group, or it would match inside card numbers and the like.
     private const val PHONE_NATIONAL =
         "[2-9]\\d{7}|[2-9]\\d{2}$PHONE_SEP\\d{2}$PHONE_SEP\\d{3}|[2-9]\\d(?:$PHONE_SEP\\d{2}){3}" +
-            "|(?<!\\d[ \\u00A0-])[2-9]\\d{3}$PHONE_SEP\\d{4}(?![ \\u00A0-]\\d)"
+            "|(?<!\\d[ \\u00A0-])$PHONE_FOUR_FOUR"
+    // The prefix ends in a digit, so 4-4 after a prefix has its own branch without that guard.
     val PHONE_REGEX = Regex(
-        "(?=[2-9+(0])(?<!\\d)(?<!\\d-)(?:(?:$PHONE_PREFIX)?(?:$PHONE_NATIONAL)|(?:\\+|00)(?!47)\\d(?:[ -]?\\d){7,14})" +
+        "(?=[2-9+(0])(?<!\\d)(?<!\\d-)(?:(?:$PHONE_PREFIX)?(?:$PHONE_NATIONAL)|$PHONE_PREFIX$PHONE_FOUR_FOUR" +
+            "|(?:\\+|00)(?!47)\\d(?:[ -]?\\d){7,14})" +
             "(?!\\d)(?!-\\d)"
     )
 

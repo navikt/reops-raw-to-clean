@@ -148,7 +148,7 @@ URL query strings are decoded before filtering, including when names are opted o
 | Email (obfuscated)  | `PROXY-EMAIL`          | `navn(at)eksempel.no`, `[at]`, `{at}`, `(a)`, `＠`, `&#64;` and `navn at eksempel dot no`. A bare ` at ` is only masked together with a `dot` word. Skipped by a cheap precheck on most text. Known false positive: `punkt (a) nav.no` | `[PROXY-EMAIL]`          |
 | IP address          | `PROXY-IP`             | IPv4 strings                                   | `[PROXY-IP]`             |
 | Phone after context word | `PROXY-PHONE`     | 8 digits (2-9 first) directly after `tlf`, `telefon`, `mobil`, `phone`, `ring (meg) (på)`, also when they look like a date, with `47` in front, or grouped 2-3-3 (`91 234 567`). Metric tag `phone_context` | `[PROXY-PHONE]` |
-| Phone               | `PROXY-PHONE`          | Norwegian 8-digit numbers (plain, 3-2-3, 2-2-2-2 and 4-4; separators are space, NBSP, up to two spaces, or `-`; 4-4 that looks like a year range or a date is kept) and international numbers with `+`/`00`, see [Phone validation](#phone-validation) | `[PROXY-PHONE]`          |
+| Phone               | `PROXY-PHONE`          | Norwegian 8-digit numbers (plain, 3-2-3, 2-2-2-2 and 4-4; separators are space, NBSP, up to two spaces, or `-`; 4-4 that looks like a year range or a date is kept unless `+47`, `0047` or `(+47)` comes first) and international numbers with `+`/`00`, see [Phone validation](#phone-validation) | `[PROXY-PHONE]`          |
 | Name                | `PROXY-NAME`           | Full-name patterns (space or dot separated)    | `[PROXY-NAME]`           |
 | Address             | `PROXY-ADDRESS`        | Postal address-like patterns                   | `[PROXY-ADDRESS]`        |
 | Secret address      | `PROXY-SECRET-ADDRESS` | “hemmelig adresse”                             | `[PROXY-SECRET-ADDRESS]` |
@@ -175,7 +175,7 @@ URL query strings are decoded before filtering, including when names are opted o
 
 `Phone.isValid` decides whether a match of the `phone` rule is masked:
 
-- Norwegian numbers: 8 digits starting with 2-9, written plain, `dd dd dd dd` or `ddd dd ddd` (space or dash), optionally prefixed with `+47`, `0047` or `(+47)`. The prefix is part of the match.
+- Norwegian numbers: 8 digits starting with 2-9, written plain, `dd dd dd dd`, `ddd dd ddd` or `dddd dddd` (space or dash), optionally prefixed with `+47`, `0047` or `(+47)`. The prefix is part of the match. Without a prefix, `dddd dddd` is not matched right after another digit group, so it does not match inside card numbers.
 - Numbers starting with 0 or 1 are not phone numbers. Dotted groupings are not matched, since they collide with IPv4 addresses (masked as `PROXY-IP`) and version numbers.
 - Plain 8-digit numbers that form a valid date (`yyyymmdd` or `ddmmyyyy`, year 1900-2099) are kept, unless a phone word directly precedes them (`phone_context` rule).
 - International numbers need an explicit `+` or `00`, a known country code and 9-15 digits (`+1`/`+7` need 10 digits after the code). Zero-padded ids are therefore kept.

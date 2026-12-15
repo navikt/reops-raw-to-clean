@@ -33,6 +33,24 @@ class FilterServiceNumberFormatsTest {
         assertEquals("tlf [PROXY-PHONE]", redact("tlf 9123-4567"))
     }
 
+    // The country code ends in a digit, so the 4-4 guard against longer digit runs must not see it as one
+    @Test
+    fun `masks phone in groups of four with country code`() {
+        assertEquals("ring [PROXY-PHONE]", redact("ring +47 9123 4567"))
+        assertEquals("ring [PROXY-PHONE]", redact("ring +47-9123-4567"))
+        assertEquals("ring [PROXY-PHONE]", redact("ring 0047 9123 4567"))
+        assertEquals("ring [PROXY-PHONE]", redact("ring +47\u00A09123\u00A04567"))
+        assertEquals("ring [PROXY-PHONE] i dag", redact("ring (+47) 9123 4567 i dag"))
+        // With a country code a year-like number is still a phone number
+        assertEquals("ring [PROXY-PHONE]", redact("ring +47 2023 2024"))
+    }
+
+    @Test
+    fun `keeps four-four groups inside longer digit runs even after 47`() {
+        assertEquals("kort 1234 5678 9123 4567", redact("kort 1234 5678 9123 4567"))
+        assertEquals("ref +47 9123 4567 8901", redact("ref +47 9123 4567 8901"))
+    }
+
     @Test
     fun `masks phone with nbsp and double spaces`() {
         assertEquals("tlf [PROXY-PHONE]", redact("tlf 91  23  45 67"))
