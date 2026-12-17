@@ -129,6 +129,34 @@ class FilterServiceAccountVariantsTest {
     }
 
     @Test
+    fun `redacts valid account integers in fields and arrays`() {
+        val base = TestEventFactory.minimalEvent()
+        val input = TestEventFactory.jsonNode(mapOf(
+            "kontonummer" to 12345678903L,
+            "verdier" to listOf(12345678903L)
+        ))
+        val event = base.copy(payload = base.payload.copy(data = input))
+        val expected = TestEventFactory.jsonNode(mapOf(
+            "kontonummer" to "[PROXY-ACCOUNT]",
+            "verdier" to listOf("[PROXY-ACCOUNT]")
+        ))
+
+        assertEquals(expected, filterService().filterEvent(event).payload.data)
+    }
+
+    @Test
+    fun `keeps account integers with an invalid check digit and decimal values`() {
+        val base = TestEventFactory.minimalEvent()
+        val input = TestEventFactory.jsonNode(mapOf(
+            "kontonummer" to 12345678901L,
+            "belop" to 12345678903.0
+        ))
+        val event = base.copy(payload = base.payload.copy(data = input))
+
+        assertEquals(input, filterService().filterEvent(event).payload.data)
+    }
+
+    @Test
     fun `account counter only counts matches`() {
         val registry = SimpleMeterRegistry()
         val service = FilterService(registry)

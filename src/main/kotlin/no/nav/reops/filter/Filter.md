@@ -169,6 +169,7 @@ URL query strings are decoded before filtering, including when names are opted o
 - The last digit must be the mod-11 check digit (weights 5,4,3,2,7,6,5,4,3,2). A remainder giving 10 is invalid.
 - Invalid candidates are left unchanged for later rules and are not counted in the `account` metric.
 - About 1 in 11 random 11-digit numbers passes the check, so some false positives remain.
+- In `payload.data`, positive 11-digit JSON integers use the same check digit validation, after FNR validation. The account field name does not override the check, and leading zeros are not restored.
 - `payload.id` only has FNR redaction, so account numbers there are not masked.
 
 ### Phone validation
