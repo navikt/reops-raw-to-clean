@@ -144,16 +144,56 @@ URL query strings are decoded before filtering, including when names are opted o
 | National ID (FNR) after context word | `PROXY-FNR`  | Digits after `fnr`, `f.nr`, `fødselsnr`, `fødselsnummer`, `d-nr`, `d-nummer`, `personnr`, `personnummer`, `ssn`, with any padding (spaces, NBSP, quotes) or up to three separators in between. Masks from the first digit to the last digit before the next letter, line break, `&`, `#`, `?` or quote, whatever the digit count, separators or check digits. Metric tag `fnr_context` | `[PROXY-FNR]` |
 | National ID (FNR)   | `PROXY-FNR`            | Valid fødselsnummer, d-nummer (day + 40) and synthetic Dolly (month + 40) / Tenor (month + 80) identities. See [FNR validation](#fnr-validation) | `[PROXY-FNR]`            |
 | NAV ident           | `PROXY-NAVIDENT`       | `X123456` format                               | `[PROXY-NAVIDENT]`       |
-| Email               | `PROXY-EMAIL`          | Email addresses                                | `[PROXY-EMAIL]`          |
+| Email               | `PROXY-EMAIL`          | Email addresses. Skipped without a regex scan when the text has no `@` | `[PROXY-EMAIL]`          |
+| Email (obfuscated)  | `PROXY-EMAIL`          | `navn(at)eksempel.no`, `[at]`, `{at}`, `(a)`, `＠`, `&#64;` and `navn at eksempel dot no`. A bare ` at ` is only masked together with a `dot` word. Skipped by a cheap precheck on most text. Known false positive: `punkt (a) nav.no` | `[PROXY-EMAIL]`          |
 | IP address          | `PROXY-IP`             | IPv4 strings                                   | `[PROXY-IP]`             |
-| Phone               | `PROXY-PHONE`          | 8-digit numbers                                | `[PROXY-PHONE]`          |
+| Phone after context word | `PROXY-PHONE`     | 8 digits (2-9 first) directly after `tlf`, `telefon`, `mobil`, `phone`, `ring (meg) (på)`, also when they look like a date, with `47` in front, or grouped 2-3-3 (`91 234 567`). Metric tag `phone_context` | `[PROXY-PHONE]` |
+| Phone               | `PROXY-PHONE`          | Norwegian 8-digit numbers (plain, 3-2-3, 2-2-2-2 and 4-4; separators are space, NBSP, up to two spaces, or `-`; 4-4 that looks like a year range or a date is kept unless `+47`, `0047` or `(+47)` comes first) and international numbers with `+`/`00`, see [Phone validation](#phone-validation) | `[PROXY-PHONE]`          |
 | Name                | `PROXY-NAME`           | Full-name patterns (space or dot separated)    | `[PROXY-NAME]`           |
 | Address             | `PROXY-ADDRESS`        | Postal address-like patterns                   | `[PROXY-ADDRESS]`        |
 | Secret address      | `PROXY-SECRET-ADDRESS` | “hemmelig adresse”                             | `[PROXY-SECRET-ADDRESS]` |
-| Account number      | `PROXY-ACCOUNT`        | `1234.56.78901` format                         | `[PROXY-ACCOUNT]`        |
-| Organization number | `PROXY-ORG-NUMBER`     | 9 digits                                       | `[PROXY-ORG-NUMBER]`     |
+| Account number after context word | `PROXY-ACCOUNT` | 11 digits directly after `konto`, `kontonr`, `kontonummer`, `bankkonto`, `account` (also with invalid check digit). Metric tag `account_context` | `[PROXY-ACCOUNT]` |
+| IBAN                | `PROXY-ACCOUNT`        | Norwegian IBAN (`NO` + 13 digits, compact or in groups of four), masked as a whole. Metric tag `iban` | `[PROXY-ACCOUNT]`        |
+| Account number      | `PROXY-ACCOUNT`        | Valid 11-digit account numbers (mod-11, groups separated by dot, space, NBSP or `-`), see [Account validation](#account-validation) | `[PROXY-ACCOUNT]`        |
+| Organization number after context word | `PROXY-ORG-NUMBER` | 9 digits directly after `orgnr`, `org.nr`, `organisasjonsnummer`, `foretaksnr`, `enhetsnr` (also with invalid check digit). Metric tag `org_number_context` | `[PROXY-ORG-NUMBER]` |
+| Organization number | `PROXY-ORG-NUMBER`     | Valid 9-digit organization numbers, see [Organization number validation](#organization-number-validation) | `[PROXY-ORG-NUMBER]`     |
 | License plate       | `PROXY-LICENSE-PLATE`  | `AB12345` format                               | `[PROXY-LICENSE-PLATE]`  |
 | Search query        | `PROXY-SEARCH`         | `?q=`, `?search=` etc                          | `[PROXY-SEARCH]`         |
+
+### Account validation
+
+`Account.isValid` decides whether an 11-digit candidate is masked by the `account` rule:
+
+- Formats: `ddddddddddd`, `dddd.dd.ddddd`, `dddd dd ddddd` (dots and spaces may be mixed or omitted).
+- No letter or digit may be directly before or after the number.
+- The last digit must be the mod-11 check digit (weights 5,4,3,2,7,6,5,4,3,2). A remainder giving 10 is invalid.
+- Invalid candidates are left unchanged for later rules and are not counted in the `account` metric.
+- About 1 in 11 random 11-digit numbers passes the check, so some false positives remain.
+- In `payload.data`, positive 11-digit JSON integers use the same check digit validation, after FNR validation. The account field name does not override the check, and leading zeros are not restored.
+- `payload.id` only has FNR redaction, so account numbers there are not masked.
+
+### Phone validation
+
+`Phone.isValid` decides whether a match of the `phone` rule is masked:
+
+- Norwegian numbers: 8 digits starting with 2-9, written plain, `dd dd dd dd`, `ddd dd ddd` or `dddd dddd` (space or dash), optionally prefixed with `+47`, `0047` or `(+47)`. The prefix is part of the match. Without a prefix, `dddd dddd` is not matched right after another digit group, so it does not match inside card numbers.
+- Numbers starting with 0 or 1 are not phone numbers. Dotted groupings are not matched, since they collide with IPv4 addresses (masked as `PROXY-IP`) and version numbers.
+- Plain 8-digit numbers that form a valid date (`yyyymmdd` or `ddmmyyyy`, year 1900-2099) are kept, unless a phone word directly precedes them (`phone_context` rule).
+- International numbers need an explicit `+` or `00`, a known country code and 9-15 digits (`+1`/`+7` need 10 digits after the code). Zero-padded ids are therefore kept.
+- 8-digit JSON numbers (20000000-99999999) are driven by the key: phone keys (`tlf`, `telefon`, `mobil`, `phone`) mask, date/count/id keys (`dato`, `antall`, `id`, `beløp`, ...) keep, other keys mask unless the number is a valid date. Keys are kept for array elements.
+- `payload.id` only has FNR redaction, so phone numbers there are not masked.
+
+### Organization number validation
+
+`OrgNumber.isValid` decides whether a 9-digit candidate is masked by the `org_number` rule:
+
+- Formats: `ddddddddd`, `ddd ddd ddd`, `ddd.ddd.ddd`, and `NO ddddddddd MVA` (only the number is replaced).
+- No letter or digit may be directly before or after the number.
+- The first digit must be 8 or 9, and the last digit must be the mod-11 check digit (weights 3,2,7,6,5,4,3,2).
+- Invalid candidates are left unchanged and are not counted in the `org_number` metric.
+- 9-digit JSON numbers in `payload.data` are validated the same way.
+- About 2 % of random 9-digit numbers pass, so some false positives remain.
+- `payload.id` only has FNR redaction, so organization numbers there are not masked.
 
 ### FNR validation
 

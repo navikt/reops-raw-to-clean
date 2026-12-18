@@ -16,21 +16,29 @@ internal class Traverser(
     private fun transformNode(node: JsonNode, ctx: NodeContext): JsonNode = when {
         node.isNull -> node
         node.isString -> JsonNodeFactory.instance.stringNode(transformString(node.asString(), ctx))
-        node.isNumber -> redactIfFnrNumber(node, ctx)
+        node.isNumber -> redactNumber(node, ctx)
         node.isBoolean -> node
         node.isObject -> transformObject(node as ObjectNode, ctx)
         node.isArray -> transformArray(node as ArrayNode, ctx)
         else -> node
     }
 
-    // Only integers that are exactly 11 digits are checked. Numbers are never padded with a leading zero,
-    // since that would turn ordinary 10-digit values (e.g. unix timestamps) into fnr candidates.
+    // Numbers are never padded with a leading zero, since that would turn ordinary 10-digit values
+    // (e.g. unix timestamps) into fnr or account candidates.
     // Under a key that names an fnr (fnr, userFnr, fødselsnummer) every integer is masked, valid or not.
-    private fun redactIfFnrNumber(node: JsonNode, ctx: NodeContext): JsonNode {
+    private fun redactNumber(node: JsonNode, ctx: NodeContext): JsonNode {
         if (!node.isIntegralNumber) return node
-        val digits = node.asLong().toString()
-        val masked = redactor.isFnrKey(ctx.valueKey) || (digits.length == 11 && Fnr.isValid(digits))
-        return if (masked) JsonNodeFactory.instance.stringNode("[PROXY-FNR]") else node
+        val longVal = node.asLong()
+        val digits = longVal.toString()
+        val label = when {
+            redactor.isFnrKey(ctx.valueKey) -> "[PROXY-FNR]"
+            digits.length == 11 && Fnr.isValid(digits) -> "[PROXY-FNR]"
+            longVal in 10_000_000_000L..99_999_999_999L && Account.isValid(digits) -> "[PROXY-ACCOUNT]"
+            longVal in 100_000_000..999_999_999 && OrgNumber.isValid(digits) -> "[PROXY-ORG-NUMBER]"
+            longVal in 20_000_000..99_999_999 && Phone.redactJsonNumber(longVal, ctx.valueKey) -> "[PROXY-PHONE]"
+            else -> null
+        }
+        return if (label != null) JsonNodeFactory.instance.stringNode(label) else node
     }
 
     private fun transformString(input: String, ctx: NodeContext): String {

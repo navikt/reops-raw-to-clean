@@ -28,11 +28,53 @@ internal object FilterPatterns {
     val FNR_KEY_REGEX = Regex("(?<![\\p{L}])(?iu:$FNR_CONTEXT_WORDS)[^\\p{L}]*$")
     val NAVIDENT_REGEX = Regex("(?<![a-zA-Z0-9])[a-zA-Z]\\d{6}(?!\\d)")
     val EMAIL_REGEX = Regex("(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+    // Obfuscated addresses: navn(at)eksempel.no, navn[at]eksempel.no, navn (a) eksempel.no, navn＠eksempel.no
+    // and navn at eksempel dot no. A bare " at " is common prose, so the word form needs " dot " (or (dot)) too.
+    private const val OBF_LABEL = "[A-Za-z0-9-]+"
+    private const val OBF_DOT_WORD = "(?:[ ]?[(\\[{](?i:dot)[)\\]}][ ]?|[ ](?i:dot)[ ])"
+    private const val OBF_DOT = "(?:\\.|$OBF_DOT_WORD)"
+    private const val OBF_AT_SYMBOL = "[ ]?(?:[(\\[{](?i:at|a)[)\\]}]|\uFF20|&#64;|&commat;)[ ]?"
+    val EMAIL_OBFUSCATED_REGEX = Regex(
+        "[A-Za-z0-9._%+-]+(?:$OBF_AT_SYMBOL$OBF_LABEL(?:$OBF_DOT$OBF_LABEL)*$OBF_DOT[A-Za-z]{2,}" +
+            "|[ ](?i:at)[ ]$OBF_LABEL(?:$OBF_DOT_WORD$OBF_LABEL)*$OBF_DOT_WORD[A-Za-z]{2,})"
+    )
+
+    // Cheap check before the regex above runs; most text has none of these.
+    fun mayContainObfuscatedEmail(text: String): Boolean =
+        text.contains("at)", true) || text.contains("at]", true) || text.contains("at}", true) ||
+            text.contains("(a)") || text.contains("[a]") || text.contains("{a}") ||
+            text.contains('\uFF20') || text.contains("&#64;") || text.contains("&commat;") ||
+            (text.contains(" at ", true) && text.contains("dot", true))
+
     val IP_REGEX = Regex("(?<!\\d)\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}(?!\\d)")
-    // Restrict separators to common Norwegian groupings rather than accepting
-    // arbitrary runs of digits and whitespace. Never span lines.
+    // Norwegian IBAN: NO + 2 check digits + the 11-digit account number, compact or in groups of four.
+    // Masked as a whole, otherwise the account number inside would stay visible.
+    val IBAN_REGEX = Regex("(?<![\\p{L}\\d])(?i:NO)\\d{2}(?:[ \\u00A0]?\\d{4}){2}[ \\u00A0]?\\d{3}(?![\\p{L}\\d])")
+    // Norwegian numbers (8 digits starting with 2-9) in plain, 2-2-2-2, 3-2-3 and 4-4 groupings with space or dash,
+    // optionally with +47/0047/(+47). Other countries need an explicit + or 00 and are checked by Phone.isValid.
+    // Dotted groupings are left out on purpose: they collide with IPv4 addresses and version numbers.
+    // Never span lines.
+    private const val PHONE_SEP = "(?:[ \\u00A0]{1,2}|-)"
+    private const val PHONE_PREFIX = "(?:\\(\\+47\\)|(?:\\+|00)47)[ \\u00A0-]?"
+    private const val PHONE_FOUR_FOUR = "[2-9]\\d{3}$PHONE_SEP\\d{4}(?![ \\u00A0-]\\d)"
+    // 4-4 without a prefix must not be preceded by a digit group, or it would match inside card numbers and the like.
+    private const val PHONE_NATIONAL =
+        "[2-9]\\d{7}|[2-9]\\d{2}$PHONE_SEP\\d{2}$PHONE_SEP\\d{3}|[2-9]\\d(?:$PHONE_SEP\\d{2}){3}" +
+            "|(?<!\\d[ \\u00A0-])$PHONE_FOUR_FOUR"
+    // The prefix ends in a digit, so 4-4 after a prefix has its own branch without that guard.
     val PHONE_REGEX = Regex(
-        "(?<!\\d)(?:(?:\\+47|0047)[ ]?)?(?:[2-9]\\d{7}|[2-9]\\d{2} \\d{2} \\d{3}|[2-9]\\d(?: \\d{2}){3})(?!\\d)"
+        "(?=[2-9+(0])(?<!\\d)(?<!\\d-)(?:(?:$PHONE_PREFIX)?(?:$PHONE_NATIONAL)|$PHONE_PREFIX$PHONE_FOUR_FOUR" +
+            "|(?:\\+|00)(?!47)\\d(?:[ -]?\\d){7,14})" +
+            "(?!\\d)(?!-\\d)"
+    )
+
+    // Directly after a phone word the number is masked even if it looks like a date (20201222), and 2-3-3
+    // groupings (91 234 567) are accepted here but not in general, where they look like amounts.
+    private const val PHONE_CONTEXT_WORDS =
+        "tlf|tel(?:efon)?(?:nr|nummer)?|mob(?:il)?(?:nr|nummer)?|phone(?:[ _-]?(?:nr|no|number))?|ring(?: meg)?(?: på)?"
+    val PHONE_CONTEXT_REGEX = Regex(
+        "(?<!\\d)(?=\\d{2})(?<=(?<![\\p{L}\\d])(?iu:$PHONE_CONTEXT_WORDS)[\\s:=#._/|+@()\\[\\]{}-]{0,3})" +
+            "(?:(?<!\\+)47[ \\u00A0]?)?(?:[2-9]\\d{7}|[2-9]\\d(?:[ \\u00A0]\\d{3}){2})(?!\\d)"
     )
 
     // Words that should never be treated as (parts of) a person's name.
@@ -75,8 +117,32 @@ internal object FilterPatterns {
     )
 
     val SECRET_ADDRESS_REGEX = Regex("(?i)hemmelig(?:%20|\\s+)(?:20\\s*%(?:%20|\\s+))?adresse")
-    val ACCOUNT_REGEX = Regex("(?<!\\d)\\d{4}\\.?\\d{2}\\.?\\d{5}(?!\\d)")
-    val ORG_NUMBER_REGEX = Regex("(?<!\\d)\\d{9}(?!\\d)")
+    // Optional dot, space, NBSP or hyphen between the groups of account and organization numbers
+    private const val DIGIT_SEP = "[. \\u00A0-]?"
+    // 11 digits: 4+2+5, optionally separated by dots, spaces, NBSP or hyphens
+    private const val ACCOUNT_DIGITS = "\\d{4}$DIGIT_SEP\\d{2}$DIGIT_SEP\\d{5}"
+    private const val ACCOUNT_CONTEXT_WORDS =
+        "(?:bank)?konto(?:nr|nummer)?|account(?:[ _-]?(?:nr|no|number))?"
+
+    // Matches are only masked if Account.isValid accepts them (mod-11).
+    val ACCOUNT_REGEX = Regex("(?<![\\p{L}\\d])$ACCOUNT_DIGITS(?![\\p{L}\\d])")
+
+    // Directly after a context word the number is masked even if the check digit is wrong.
+    val ACCOUNT_CONTEXT_REGEX = Regex(
+        "(?<!\\d)(?=\\d{2})(?<=(?<![\\p{L}\\d])(?iu:$ACCOUNT_CONTEXT_WORDS)[\\s:=#._/|+@()\\[\\]{}-]{0,3})$ACCOUNT_DIGITS(?!\\d)"
+    )
+    // 9 digits: plain or 3+3+3 separated by dots, spaces, NBSP or hyphens
+    private const val ORG_NUMBER_DIGITS = "\\d{3}$DIGIT_SEP\\d{3}$DIGIT_SEP\\d{3}"
+    private const val ORG_NUMBER_CONTEXT_WORDS =
+        "org(?:\\.|[ -])?(?:nr|nummer|no)|organisasjons(?:nr|nummer)|foretaks(?:nr|nummer)|enhets(?:nr|nummer)"
+
+    // Matches are only masked if OrgNumber.isValid accepts them (first digit 8 or 9, mod-11).
+    val ORG_NUMBER_REGEX = Regex("(?<![\\p{L}\\d])$ORG_NUMBER_DIGITS(?![\\p{L}\\d])")
+
+    // Directly after a context word the number is masked even if the check digit is wrong.
+    val ORG_NUMBER_CONTEXT_REGEX = Regex(
+        "(?<!\\d)(?=\\d{3})(?<=(?<![\\p{L}\\d])(?iu:$ORG_NUMBER_CONTEXT_WORDS)[\\s:=#._/|+@()\\[\\]{}-]{0,3})$ORG_NUMBER_DIGITS(?!\\d)"
+    )
     val LICENSE_PLATE_REGEX = Regex("(?<![a-zA-Z])[A-Z]{2}\\s?\\d{5}(?!\\d)")
     // The value runs until the next '&' (next param), a '#' fragment marker, or
     // end of string. Spaces are part of the value: raw-to-clean URL-decodes the

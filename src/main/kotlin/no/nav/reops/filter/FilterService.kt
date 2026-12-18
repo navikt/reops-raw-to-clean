@@ -97,7 +97,12 @@ internal data class RedactionRule(
     val maskGroup: String? = null,
     // When true, the rule matches on a percent-decoded copy of the text (%2F, %20, %C3%B8 count as the
     // characters they stand for) and replaces the matching span of the original.
-    val encodingAware: Boolean = false
+    val encodingAware: Boolean = false,
+    // When set, the rule is skipped unless the text contains this character. Only use it for a
+    // character every match must contain; it saves the regex scan on the common text without it.
+    val requiredChar: Char? = null,
+    // Like requiredChar, for rules where no single character is required; the rule is skipped when it returns false.
+    val precheck: ((String) -> Boolean)? = null
 )
 
 internal object RuleSetFactory {
@@ -117,14 +122,25 @@ internal object RuleSetFactory {
         rule("fnr_context", "PROXY-FNR", FilterPatterns.FNR_CONTEXT_REGEX, meterRegistry, maskGroup = "num", encodingAware = true),
         rule("fnr", "PROXY-FNR", FilterPatterns.FNR_REGEX, meterRegistry, validator = Fnr::isValid, encodingAware = true),
         rule("navident", "PROXY-NAVIDENT", FilterPatterns.NAVIDENT_REGEX, meterRegistry),
-        rule("email", "PROXY-EMAIL", FilterPatterns.EMAIL_REGEX, meterRegistry),
+        rule("email", "PROXY-EMAIL", FilterPatterns.EMAIL_REGEX, meterRegistry, requiredChar = '@'),
+        rule(
+            "email_obfuscated", "PROXY-EMAIL", FilterPatterns.EMAIL_OBFUSCATED_REGEX, meterRegistry,
+            precheck = FilterPatterns::mayContainObfuscatedEmail
+        ),
         rule("ip", "PROXY-IP", FilterPatterns.IP_REGEX, meterRegistry),
-        rule("phone", "PROXY-PHONE", FilterPatterns.PHONE_REGEX, meterRegistry),
+        rule("iban", "PROXY-ACCOUNT", FilterPatterns.IBAN_REGEX, meterRegistry),
+        rule("phone_context", "PROXY-PHONE", FilterPatterns.PHONE_CONTEXT_REGEX, meterRegistry),
+        rule("phone", "PROXY-PHONE", FilterPatterns.PHONE_REGEX, meterRegistry, validator = Phone::isValid),
         rule("address", "PROXY-ADDRESS", FilterPatterns.ADDRESS_REGEX, meterRegistry),
         rule("name", "PROXY-NAME", FilterPatterns.NAME_REGEX, meterRegistry),
         rule("secret_address", "PROXY-SECRET-ADDRESS", FilterPatterns.SECRET_ADDRESS_REGEX, meterRegistry),
-        rule("account", "PROXY-ACCOUNT", FilterPatterns.ACCOUNT_REGEX, meterRegistry),
-        rule("org_number", "PROXY-ORG-NUMBER", FilterPatterns.ORG_NUMBER_REGEX, meterRegistry),
+        rule("account_context", "PROXY-ACCOUNT", FilterPatterns.ACCOUNT_CONTEXT_REGEX, meterRegistry),
+        rule("account", "PROXY-ACCOUNT", FilterPatterns.ACCOUNT_REGEX, meterRegistry, validator = Account::isValid),
+        rule("org_number_context", "PROXY-ORG-NUMBER", FilterPatterns.ORG_NUMBER_CONTEXT_REGEX, meterRegistry),
+        rule(
+            "org_number", "PROXY-ORG-NUMBER", FilterPatterns.ORG_NUMBER_REGEX, meterRegistry,
+            validator = OrgNumber::isValid
+        ),
         rule("license_plate", "PROXY-LICENSE-PLATE", FilterPatterns.LICENSE_PLATE_REGEX, meterRegistry),
         rule("search", "PROXY-SEARCH", FilterPatterns.SEARCH_REGEX, meterRegistry)
     )
@@ -146,7 +162,9 @@ internal object RuleSetFactory {
         alwaysEnforced: Boolean = false,
         validator: ((String) -> Boolean)? = null,
         maskGroup: String? = null,
-        encodingAware: Boolean = false
+        encodingAware: Boolean = false,
+        requiredChar: Char? = null,
+        precheck: ((String) -> Boolean)? = null
     ): RedactionRule = RedactionRule(
         name = name,
         label = label,
@@ -157,7 +175,9 @@ internal object RuleSetFactory {
         alwaysEnforced = alwaysEnforced,
         validator = validator,
         maskGroup = maskGroup,
-        encodingAware = encodingAware
+        encodingAware = encodingAware,
+        requiredChar = requiredChar,
+        precheck = precheck
     )
 
     private fun counter(meterRegistry: MeterRegistry, ruleName: String): Counter =

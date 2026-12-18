@@ -201,8 +201,8 @@ class FilterServiceFnrVariantsTest {
 
     @Test
     fun `invalid 11-digit number is left for later rules`() {
-        // Not an fnr (wrong check digit), but still matches the account pattern
-        assertEquals("ordre [PROXY-ACCOUNT]", redact("ordre 15819010028"))
+        // Not an fnr (wrong check digit) and not a valid account number either
+        assertEquals("ordre 15819010028", redact("ordre 15819010028"))
     }
 
     @Test
@@ -231,8 +231,8 @@ class FilterServiceFnrVariantsTest {
 
     @Test
     fun `context word inside another word does not count`() {
-        // "kundnr" is not a context word, and the number is invalid, so only account applies
-        assertEquals("kundnr [PROXY-ACCOUNT]", redact("kundnr 12345678901"))
+        // "kundnr" is not a context word and the number is invalid, so nothing applies
+        assertEquals("kundnr 12345678901", redact("kundnr 12345678901"))
     }
 
     @Test
